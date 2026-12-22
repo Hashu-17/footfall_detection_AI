@@ -1,6 +1,6 @@
 # Interview prep: footfall_AI
 
-Numbers marked **(run)** come from the MOT17 benchmark, which needs the 5.5 GB image download. Fill them in from `runs/benchmark.csv`.
+Benchmark numbers: MOT17-02/04/09, 205 true crossings, Apple M3 CPU (`docs/benchmark.csv`). Still to run: fine-tuned mAP (Colab) and Pi FPS.
 
 ## 30-second pitch
 
@@ -28,7 +28,8 @@ to link lost people back. The same pipeline reads number plates for vehicles.
    - 23% of boxes are shorter than 10% of the frame (57% in MOT17-02).
    - Crowd size is 10–45 people per frame.
    - Conclusions:
-     - Occlusion drives the error, so tracking and ReID matter more than a bigger detector.
+     - Occlusion causes identity breaks, so tracking and ReID matter, not just the detector.
+     - The benchmark then showed missed people matter just as much: recall is 0.45 at best.
      - Small people make input size matter: 320 px finds 30% fewer people per frame than 640.
 4. **Feature engineering.** In CV the CNN learns its features; my engineering is around it, and each piece is measured:
    - **Input size and frame skip:** speed vs small people and identity breaks.
@@ -66,7 +67,7 @@ to link lost people back. The same pipeline reads number plates for vehicles.
    - OCR: exact plate % and character error rate.
 8. **Business impact.**
    - Hardware: a Pi + camera (a few thousand rupees) vs a commercial counter.
-   - Count error **(run)**% at **(run)** FPS on the Pi.
+   - Count error 26% (yolov8s + ByteTrack + ReID) at 18 FPS on an M3 CPU; yolov8n is 29% at 33 FPS. Pi FPS still to measure.
    - Direction gives in/out and live occupancy: queue alerts and fire-code limits.
    - Hourly CSV for staffing.
    - Plates: parking entry/exit logs without a person at the gate.
@@ -74,9 +75,11 @@ to link lost people back. The same pipeline reads number plates for vehicles.
 ## Key follow-ups
 
 **Why this algorithm?** Show the measurements rather than argue:
-- **Detector:** speed table plus mAP pretrained vs fine-tuned **(run)**.
+- **Detector:** yolov8n → yolov8s cuts count error 34.6% → 29.8% (SORT) at half the FPS. Recall is 0.36 vs 0.41 with precision ~0.92, so the detector misses people rather than hallucinating them. Fine-tuned mAP: (Colab).
 - **ReID:** with oracle detections, SORT and ByteTrack both leave ~21% count error, caused by identity breaks rather than detection. That's what ReID targets.
-  - ReID result: count error **(run)**, IDF1 **(run)**, cost ~13 ms/frame on M3.
+  - ReID result (yolov8s + ByteTrack, MSMT17, 0.7): ID switches 194 → 125, IDF1 0.487 → 0.529, count error 28.8% → 26.3%, ~5 ms/frame on M3.
+  - MSMT17 weights beat ImageNet weights in every configuration: ReID needs identity training, not class training.
+  - Honest caveat: count-error gaps between good configs are a few crossings out of 205; ID switches and IDF1 are the more reliable signal.
 
 **Challenges.**
 - **Double counting after occlusion**

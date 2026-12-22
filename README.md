@@ -64,7 +64,7 @@ python -m alpr.eval_ocr --crops crops/ --format IN
 
 ## Results so far
 
-Measured here (Apple M3, CPU only). The benchmark grid on real detections (detector × tracker × ReID) and the fine-tuned mAP still need the MOT17 images: run the commands under Evaluate.
+Measured here (Apple M3, CPU only). Fine-tuned mAP and Pi FPS are still to run.
 
 **Data (MOT17 train labels, `docs/eda/`)**: 112k pedestrian boxes; 41% under half visible, 23% shorter than a
 tenth of the frame. In the three test sequences, 84–92% of people are hidden at some point. Occlusion, not
@@ -78,6 +78,30 @@ detection, is the main problem for counting.
 | ByteTrack | 0.679 | 0.726 | 92 | 20.5% |
 
 Even a perfect detector leaves about 20% count error from people lost behind others. That is the gap ReID is for.
+
+**Real detections** (MOT17-02/04/09, 2,175 frames, 205 true crossings, 640 px, every frame; full grid of 56
+runs in `docs/benchmark.csv`):
+
+| detector | tracker | ReID | MOTA | IDF1 | ID switches | count error | FPS (M3) |
+|---|---|---|---|---|---|---|---|
+| yolov8n | SORT | – | 0.324 | 0.452 | 129 | 34.6% | 40 |
+| yolov8n | ByteTrack | – | 0.334 | 0.455 | 154 | 32.7% | 39 |
+| yolov8n | ByteTrack | MSMT17 0.7 | 0.335 | 0.503 | 93 | 29.3% | 33 |
+| yolov8s | SORT | – | 0.382 | 0.494 | 140 | 29.8% | 20 |
+| yolov8s | SORT | MSMT17 0.7 | 0.383 | 0.513 | 94 | 26.3% | 19 |
+| yolov8s | ByteTrack | – | 0.403 | 0.487 | 194 | 28.8% | 20 |
+| yolov8s | ByteTrack | MSMT17 0.7 | 0.404 | 0.529 | 125 | 26.3% | 18 |
+
+- **Detection is now the bottleneck.** Precision is 0.91–0.93 but recall only 0.36–0.45, against MOTA 0.68 with
+  perfect boxes. Most misses are small or half-hidden people, so fine-tuning on MOT17 targets recall.
+- **ReID cuts ID switches by about a third** (194 → 125, 140 → 94) and raises IDF1 by 2–5 points. MOTA doesn't move,
+  as expected: ReID relinks ids, it doesn't find more people.
+- **ReID-trained weights beat ImageNet weights** in every configuration (fewer ID switches at the same threshold).
+- **Threshold 0.7** gives the best IDF1. At 0.6 more wrong links, at 0.8 too few links and switches come back.
+- **Cost:** ReID adds about 5 ms per frame here. yolov8s halves the FPS of yolov8n.
+- **Frame skip 3** with yolov8s + ByteTrack + ReID gave the lowest count error (20.5%), but the count-error
+  differences between good configurations are 2–6 crossings out of 205. ID switches and IDF1 are the more reliable signal.
+- The worst sequence is MOT17-02 (count error 42–49%, recall 0.30): small, distant people.
 
 **Detector speed** (yolov8n, `footfall.speed`, 100 frames):
 
